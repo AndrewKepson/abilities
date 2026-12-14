@@ -158,10 +158,10 @@ final class Application_Password_Introspect extends Abstract_Core_Ability {
 	/**
 	 * The permission callback.
 	 *
-	 * @return callable(mixed): (bool|WP_Error) The permission callback.
+	 * @return callable(mixed): bool The permission callback.
 	 */
 	protected function make_permission_callback(): callable {
-		return function () {
+		return function (): bool {
 			return $this->check_permission();
 		};
 	}
@@ -179,10 +179,8 @@ final class Application_Password_Introspect extends Abstract_Core_Ability {
 				'idempotent'  => true,
 				'open_world'  => false,
 			),
+			'public'       => true,
 			'show_in_rest' => true,
-			'mcp'          => array(
-				'public' => true,
-			),
 		);
 	}
 
@@ -204,9 +202,9 @@ final class Application_Password_Introspect extends Abstract_Core_Ability {
 	 * Mirrors {@see \WP_REST_Application_Passwords_Controller::get_current_item_permissions_check()}
 	 * and {@see \WP_REST_Application_Passwords_Controller::get_user()} for the current user.
 	 *
-	 * @return bool|WP_Error True if the request may proceed, false or WP_Error otherwise.
+	 * @return bool True if the request may proceed, false otherwise.
 	 */
-	private function check_permission() {
+	private function check_permission(): bool {
 		if ( ! is_user_logged_in() ) {
 			return false;
 		}
@@ -222,19 +220,11 @@ final class Application_Password_Introspect extends Abstract_Core_Ability {
 		}
 
 		if ( ! wp_is_application_passwords_available() ) {
-			return new WP_Error(
-				'application_passwords_disabled',
-				__( 'Application passwords are not available.' ),
-				array( 'status' => 501 )
-			);
+			return false;
 		}
 
 		if ( ! wp_is_application_passwords_available_for_user( $user ) ) {
-			return new WP_Error(
-				'application_passwords_disabled_for_user',
-				__( 'Application passwords are not available for your account. Please contact the site administrator for assistance.' ),
-				array( 'status' => 501 )
-			);
+			return false;
 		}
 
 		return true;

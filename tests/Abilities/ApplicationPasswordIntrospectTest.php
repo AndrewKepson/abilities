@@ -176,8 +176,8 @@ final class ApplicationPasswordIntrospectTest extends TestCase {
 		self::assertSame( 'wordpress/abilities', $ability->get_meta_item( 'source' ) );
 		self::assertSame( Manifest::VERSION, $ability->get_meta_item( 'package_version' ) );
 		self::assertSame( Manifest::TIER_EXPERIMENTAL, $ability->get_meta_item( 'stability' ) );
+		self::assertTrue( $ability->get_meta_item( 'public' ) );
 		self::assertTrue( $ability->get_meta_item( 'show_in_rest' ) );
-		self::assertSame( array( 'public' => true ), $ability->get_meta_item( 'mcp' ) );
 
 		$annotations = $ability->get_meta_item( 'annotations' );
 		self::assertIsArray( $annotations );
@@ -201,7 +201,7 @@ final class ApplicationPasswordIntrospectTest extends TestCase {
 	/**
 	 * Denies execution when Application Passwords are disabled globally.
 	 */
-	public function test_globally_disabled_application_passwords_returns_error(): void {
+	public function test_globally_disabled_application_passwords_is_denied(): void {
 		$user = $this->log_in_as( 'subscriber' );
 		$this->create_app_password( $user );
 
@@ -210,14 +210,8 @@ final class ApplicationPasswordIntrospectTest extends TestCase {
 		remove_filter( 'wp_is_application_passwords_available', '__return_true' );
 		add_filter( 'wp_is_application_passwords_available', '__return_false' );
 		try {
-			$permission = $ability->check_permissions();
-			self::assertInstanceOf( WP_Error::class, $permission );
-			self::assertSame( 'application_passwords_disabled', $permission->get_error_code() );
-			self::assertSame( array( 'status' => 501 ), $permission->get_error_data() );
-
-			$result = $ability->execute();
-			self::assertInstanceOf( WP_Error::class, $result );
-			self::assertSame( 'application_passwords_disabled', $result->get_error_code() );
+			self::assertFalse( $ability->check_permissions() );
+			self::assertInstanceOf( WP_Error::class, $ability->execute() );
 		} finally {
 			remove_filter( 'wp_is_application_passwords_available', '__return_false' );
 			add_filter( 'wp_is_application_passwords_available', '__return_true' );
@@ -227,7 +221,7 @@ final class ApplicationPasswordIntrospectTest extends TestCase {
 	/**
 	 * Denies execution when Application Passwords are disabled for the current user.
 	 */
-	public function test_user_disabled_application_passwords_returns_error(): void {
+	public function test_user_disabled_application_passwords_is_denied(): void {
 		$user = $this->log_in_as( 'subscriber' );
 		$this->create_app_password( $user );
 
@@ -235,14 +229,8 @@ final class ApplicationPasswordIntrospectTest extends TestCase {
 
 		add_filter( 'wp_is_application_passwords_available_for_user', '__return_false' );
 		try {
-			$permission = $ability->check_permissions();
-			self::assertInstanceOf( WP_Error::class, $permission );
-			self::assertSame( 'application_passwords_disabled_for_user', $permission->get_error_code() );
-			self::assertSame( array( 'status' => 501 ), $permission->get_error_data() );
-
-			$result = $ability->execute();
-			self::assertInstanceOf( WP_Error::class, $result );
-			self::assertSame( 'application_passwords_disabled_for_user', $result->get_error_code() );
+			self::assertFalse( $ability->check_permissions() );
+			self::assertInstanceOf( WP_Error::class, $ability->execute() );
 		} finally {
 			remove_filter( 'wp_is_application_passwords_available_for_user', '__return_false' );
 		}

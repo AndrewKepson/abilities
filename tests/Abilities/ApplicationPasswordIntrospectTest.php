@@ -283,7 +283,7 @@ final class ApplicationPasswordIntrospectTest extends TestCase {
 				'uuid'      => $item['uuid'],
 				'app_id'    => '',
 				'name'      => 'CLI Assistant',
-				'created'   => gmdate( 'Y-m-d\TH:i:s', (int) $item['created'] ),
+				'created'   => gmdate( 'c', (int) $item['created'] ),
 				'last_used' => null,
 				'last_ip'   => null,
 			),
@@ -329,10 +329,45 @@ final class ApplicationPasswordIntrospectTest extends TestCase {
 		self::assertSame( $item['uuid'], $result['uuid'] );
 		self::assertSame( $app_id, $result['app_id'] );
 		self::assertSame( 'MCP Client', $result['name'] );
-		self::assertSame( gmdate( 'Y-m-d\TH:i:s', (int) $updated['created'] ), $result['created'] );
-		self::assertSame( gmdate( 'Y-m-d\TH:i:s', (int) $updated['last_used'] ), $result['last_used'] );
+		self::assertSame( gmdate( 'c', (int) $updated['created'] ), $result['created'] );
+		self::assertSame( gmdate( 'c', (int) $updated['last_used'] ), $result['last_used'] );
 		self::assertSame( '192.0.2.42', $result['last_ip'] );
 		self::assertArrayNotHasKey( 'password', $result );
+	}
+
+	/**
+	 * Preserves a non-UUID `app_id` and degrades a malformed stored `last_ip` to
+	 * null so output validation still succeeds.
+	 */
+	public function test_non_uuid_app_id_and_malformed_last_ip_pass_output_validation(): void {
+		$user = $this->log_in_as( 'subscriber' );
+		$item = $this->create_app_password(
+			$user,
+			array(
+				'name'   => 'WP-CLI Client',
+				'app_id' => 'my-cli-client',
+			)
+		);
+
+		$had_remote_addr        = array_key_exists( 'REMOTE_ADDR', $_SERVER );
+		$previous_remote_addr   = $had_remote_addr ? $_SERVER['REMOTE_ADDR'] : null;
+		$_SERVER['REMOTE_ADDR'] = 'not-an-ip';
+		try {
+			$recorded = WP_Application_Passwords::record_application_password_usage( $user->ID, $item['uuid'] );
+			self::assertTrue( $recorded );
+		} finally {
+			if ( $had_remote_addr ) {
+				$_SERVER['REMOTE_ADDR'] = $previous_remote_addr;
+			} else {
+				unset( $_SERVER['REMOTE_ADDR'] );
+			}
+		}
+
+		$result = $this->get_registered()->execute();
+		self::assertIsArray( $result );
+		self::assertSame( 'my-cli-client', $result['app_id'] );
+		self::assertNull( $result['last_ip'] );
+		self::assertIsString( $result['last_used'] );
 	}
 
 	/**

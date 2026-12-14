@@ -107,35 +107,25 @@ final class Application_Password_Introspect extends Abstract_Core_Ability {
 					'format'      => 'uuid',
 				),
 				'app_id'    => array(
-					'description' => __( 'A UUID provided by the application to uniquely identify it, or an empty string if none was provided.' ),
+					'description' => __( 'An identifier provided by the application to uniquely identify it (typically a UUID), or an empty string if none was provided.' ),
 					'type'        => 'string',
-					'oneOf'       => array(
-						array(
-							'type'   => 'string',
-							'format' => 'uuid',
-						),
-						array(
-							'type' => 'string',
-							'enum' => array( '' ),
-						),
-					),
 				),
 				'name'      => array(
 					'description' => __( 'The name of the application password.' ),
 					'type'        => 'string',
 				),
 				'created'   => array(
-					'description' => __( 'The GMT date the application password was created.' ),
+					'description' => __( 'The date the application password was created, in ISO 8601 format as GMT.' ),
 					'type'        => 'string',
 					'format'      => 'date-time',
 				),
 				'last_used' => array(
-					'description' => __( 'The GMT date the application password was last used, or null if never used. WordPress updates this timestamp at most once every 24 hours.' ),
+					'description' => __( 'The date the application password was last used, in ISO 8601 format as GMT, or null if never used or when the stored date is not valid. WordPress updates this timestamp at most once every 24 hours.' ),
 					'type'        => array( 'string', 'null' ),
 					'format'      => 'date-time',
 				),
 				'last_ip'   => array(
-					'description' => __( 'The IP address the application password was last used by, or null if never used.' ),
+					'description' => __( 'The IP address the application password was last used by, or null if never used or when the stored value is not a valid IP address.' ),
 					'type'        => array( 'string', 'null' ),
 					'format'      => 'ip',
 				),
@@ -256,13 +246,23 @@ final class Application_Password_Introspect extends Abstract_Core_Ability {
 			);
 		}
 
+		$last_used = null;
+		if ( ! empty( $password['last_used'] ) ) {
+			$formatted_last_used = gmdate( 'c', (int) $password['last_used'] );
+			$last_used           = false !== rest_parse_date( $formatted_last_used ) ? $formatted_last_used : null;
+		}
+
+		$last_ip = ! empty( $password['last_ip'] ) && false !== rest_is_ip_address( $password['last_ip'] )
+			? $password['last_ip']
+			: null;
+
 		return array(
 			'uuid'      => (string) $password['uuid'],
 			'app_id'    => empty( $password['app_id'] ) ? '' : (string) $password['app_id'],
 			'name'      => (string) $password['name'],
-			'created'   => gmdate( 'Y-m-d\TH:i:s', (int) $password['created'] ),
-			'last_used' => ! empty( $password['last_used'] ) ? gmdate( 'Y-m-d\TH:i:s', (int) $password['last_used'] ) : null,
-			'last_ip'   => ! empty( $password['last_ip'] ) ? (string) $password['last_ip'] : null,
+			'created'   => gmdate( 'c', (int) $password['created'] ),
+			'last_used' => $last_used,
+			'last_ip'   => $last_ip,
 		);
 	}
 }
